@@ -43,3 +43,33 @@ else:
     st.dataframe(events, use_container_width=True)
     st.caption(f"Latest event: {events.iloc[-1]['event_name']} at {events.iloc[-1]['event_timestamp']} "
                f"(source: {events.iloc[-1]['event_source']})")
+
+
+               # --- Record a new tracking event (manual entry) ---
+from datetime import datetime
+
+st.subheader("Record a new tracking event")
+st.caption("Saved with source 'manual entry'. In this demo database all records stay marked as synthetic.")
+EVENTS = ["Processing", "Ready for dispatch", "Dispatched", "In transit", "Delivered"]
+
+with st.form("new_event"):
+    f1, f2, f3 = st.columns(3)
+    event_name = f1.selectbox("Event", EVENTS)
+    event_date = f2.date_input("Date", value=datetime.now().date())
+    event_time = f3.time_input("Time", value=datetime.now().time().replace(second=0, microsecond=0))
+    notes = st.text_input("Notes (optional)", max_chars=200)
+    submitted = st.form_submit_button("Save event")
+
+if submitted:
+    payload = {
+        "event_name": event_name,
+        "event_timestamp": datetime.combine(event_date, event_time).isoformat(),
+        "event_source": "manual entry",
+        "notes": notes or None,
+    }
+    r = requests.post(f"{API}/shipments/{data['shipment']['shipment_id']}/events", json=payload, timeout=10)
+    if r.status_code == 201:
+        st.toast(f"Saved event {r.json()['event_id']}")
+        st.rerun()
+    else:
+        st.error(r.json().get("detail", "Could not save the event."))
