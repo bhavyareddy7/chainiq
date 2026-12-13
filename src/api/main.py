@@ -1,0 +1,96 @@
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Query
+from sqlalchemy import text
+
+SRC = Path(__file__).resolve().parents[1]
+for sub in ["database", "analytics"]:
+    sys.path.insert(0, str(SRC / sub))
+
+from db import get_engine
+from vendor_risk import confidence, risk_band
+
+AS_OF = date(2026, 12, 13)
+PERIOD = "2025-2026"
+
+app = FastAPI(title="Supply Chain and Vendor Risk API (portfolio prototype, SYNTHETIC data)")
+
+
+def rows(sql, params=None):
+    with get_engine().connect() as conn:
+        return [dict(r._mapping) for r in conn.execute(text(sql), params or {})]
+
+
+def with_risk(v):
+    if v.get("on_time_rate") is None:
+        v["risk_band"], v["history_confidence"] = None, None
+    else:
+        v["risk_band"] = risk_band(float(v["on_time_rate"]), float(v["average_delay"]))
+        v["history_confidence"] = confidence(v["order_count"])
+    return v
+
+
+VENDOR_SQL = (
+    "SELECT v.vendor_id, v.vendor_name, v.location, v.category, v.active_status, v.is_synthetic, "
+    "vp.order_count, vp.on_time_rate, vp.average_delay "
+    "FROM vendors v LEFT JOIN vendor_performance vp ON vp.vendor_id = v.vendor_id AND vp.period = :p "
+)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "data": "synthetic demo data", "as_of": str(AS_OF)}
+
+
+@app.get("/vendors")
+def list_vendors():
+    return [with_risk(v) for v in rows(VENDOR_SQL + "ORDER BY v.vendor_id", {"p": PERIOD})]
+
+
+@app.get("/vendors/{vendor_id}")
+def get_vendor(vendor_id: int):
+    found = rows(VENDOR_SQL + "WHERE v.vendor_id = :v", {"p": PERIOD, "v": vendor_id})
+    if not found:
+        raise HTTPException(status_code=404, detail=f"Vendor {vendor_id} not found")
+    return with_risk(found[0])
+
+
+@app.get("/orders")
+def list_orders(status: Optional[str] = Query(None, pattern="^(open|delivered)$"),
+                vendor_id: Optional[int] = None, limit: int = Query(50, ge=1, le=500)):
+    sql = (
+        "SELECT p.order_id, p.vendor_id, v.vendor_name, p.order_date, p.quantity, "
+        "p.original_promised_date, s.latest_eta, d.actual_delivery_date, "
+        "CASE WHEN d.delivery_id IS NULL THEN 'open' ELSE 'delivered' END AS status, p.is_synthetic "
+        "FROM purchase_orders p JOIN vendors v ON v.vendor_id = p.vendor_id "
+        "LEFT JOIN shipments s ON s.order_id = p.order_id "
+        "LEFT JOIN delivery_records d ON d.order_id = p.order_id WHERE 1=1 "
+    )
+    params = {"limit": limit}
+    if status == "open":
+        sql += "AND d.delivery_id IS NULL "
+    elif status == "delivered":
+        sql += "AND d.delivery_id IS NOT NULL "
+    if vendor_id is not None:
+        sql += "AND p.vendor_id = :v "
+        params["v"] = vendor_id
+    return rows(sql + "ORDER BY p.order_id LIMIT :limit", params)
+
+
+@app.get("/analytics/delivery")
+def delivery_kpis():
+    k = rows(
+        "SELECT COUNT(*) AS delivered_orders, "
+        "SUM(d.actual_delivery_date > p.original_promised_date) AS late_orders, "
+        "ROUND(100 * AVG(d.actual_delivery_date <= p.original_promised_date), 2) AS on_time_rate, "
+        "ROUND(AVG(GREATEST(DATEDIFF(d.actual_delivery_date, p.original_promised_date), 0)), 2) AS average_delay_days "
+        "FROM purchase_orders p JOIN delivery_records d ON d.order_id = p.order_id"
+    )[0]
+    o = rows(
+        "SELECT COUNT(*) AS open_orders, COALESCE(SUM(p.original_promised_date < :d), 0) AS overdue_orders "
+        "FROM purchase_orders p LEFT JOIN delivery_records d ON d.order_id = p.order_id "
+        "WHERE d.delivery_id IS NULL", {"d": AS_OF})[0]
+    return {**k, **o, "as_of": str(AS_OF), "data": "synthetic demo data"}
