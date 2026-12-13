@@ -108,4 +108,57 @@ def production_updates(order_id: int):
         "FROM production_updates WHERE order_id = :o ORDER BY update_date, update_id",
         {"o": order_id},
     )
-    return {"order": order[0], "updates": updates, "data": "synthetic demo data"}
+    return {"order": order[0], "updates": updates, "data": "synthetic demo data"}  
+
+
+
+@app.get("/orders/{order_id}/shipment")
+def shipment_events(order_id: int):
+    if not rows("SELECT order_id FROM purchase_orders WHERE order_id = :o", {"o": order_id}):
+        raise HTTPException(status_code=404, detail=f"Order {order_id} not found")
+    shipment = rows("SELECT * FROM shipments WHERE order_id = :o", {"o": order_id})
+    if not shipment:
+        return {"shipment": None, "events": [], "data": "synthetic demo data"}
+    events = rows(
+        "SELECT event_name, event_timestamp, event_source FROM tracking_events "
+        "WHERE shipment_id = :s ORDER BY event_timestamp, event_id",
+        {"s": shipment[0]["shipment_id"]},
+    )
+    return {"shipment": shipment[0], "events": events, "data": "synthetic demo data"}
+
+
+
+    
+
+from datetime import datetime
+from pydantic import BaseModel, Field
+
+ALLOWED_EVENTS = ["Processing", "Ready for dispatch", "Dispatched", "In transit", "Delivered"]
+ALLOWED_SOURCES = ["supplier", "carrier", "manual entry"]
+
+
+class TrackingEventIn(BaseModel):
+    event_name: str
+    event_timestamp: datetime
+    event_source: str = "manual entry"
+    notes: Optional[str] = Field(None, max_length=200)
+
+
+@app.post("/shipments/{shipment_id}/events", status_code=201)
+def add_tracking_event(shipment_id: int, body: TrackingEventIn):
+    if body.event_name not in ALLOWED_EVENTS:
+        raise HTTPException(status_code=422, detail=f"event_name must be one of {ALLOWED_EVENTS}")
+    if body.event_source not in ALLOWED_SOURCES:
+        raise HTTPException(status_code=422, detail=f"event_source must be one of {ALLOWED_SOURCES}")
+    if body.event_timestamp > datetime.now():
+        raise HTTPException(status_code=422, detail="event_timestamp cannot be in the future")
+    if not rows("SELECT shipment_id FROM shipments WHERE shipment_id = :s", {"s": shipment_id}):
+        raise HTTPException(status_code=404, detail=f"Shipment {shipment_id} not found")
+    with get_engine().begin() as conn:
+        result = conn.execute(
+            text("INSERT INTO tracking_events (shipment_id, event_name, event_timestamp, event_source, notes) "
+                 "VALUES (:s, :n, :t, :src, :notes)"),
+            {"s": shipment_id, "n": body.event_name, "t": body.event_timestamp,
+             "src": body.event_source, "notes": body.notes},
+        )
+    return {"event_id": result.lastrowid, "saved": True}
