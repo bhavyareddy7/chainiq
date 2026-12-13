@@ -184,3 +184,125 @@ def add_tracking_event(shipment_id: int, body: TrackingEventIn):
                 {"d": body.event_timestamp.date(), "s": shipment_id},
             )
     return {"event_id": result.lastrowid, "saved": True, "new_status": new_status}
+
+STALE_UPDATE_DAYS = 7  # configurable alert threshold
+
+
+def reliability_text(n, rate, delay):
+    if n is None or rate is None:
+        return "no delivery history"
+    return (f"{risk_band(float(rate), float(delay))} risk, on-time {float(rate):.0f}%, "
+            f"avg delay {float(delay):.1f} days, {n} orders (confidence {confidence(n)})")
+
+
+@app.get("/orders/{order_id}/decision-support")
+def decision_support(order_id: int):
+    found = rows(
+        "SELECT p.vendor_id, v.vendor_name, p.quantity, p.unit_cost, p.original_promised_date, "
+        "s.latest_eta, s.current_status "
+        "FROM purchase_orders p JOIN vendors v ON v.vendor_id = p.vendor_id "
+        "JOIN shipments s ON s.order_id = p.order_id "
+        "LEFT JOIN delivery_records d ON d.order_id = p.order_id "
+        "WHERE p.order_id = :o AND d.delivery_id IS NULL", {"o": order_id})
+    if not found:
+        raise HTTPException(status_code=404, detail=f"Order {order_id} is not an open order")
+    o = found[0]
+    qty, promised, eta = o["quantity"], o["original_promised_date"], o["latest_eta"]
+
+    upd = rows(
+        "SELECT update_date, quantity_completed, reported_status, delay_reason, source "
+        "FROM production_updates WHERE order_id = :o ORDER BY update_date DESC, update_id DESC LIMIT 1",
+        {"o": order_id})
+    upd = upd[0] if upd else None
+    perf = rows("SELECT order_count, on_time_rate, average_delay FROM vendor_performance "
+                "WHERE vendor_id = :v AND period = :p", {"v": o["vendor_id"], "p": PERIOD})
+    perf = perf[0] if perf else None
+    quotes = rows(
+        "SELECT v.vendor_name, q.available_quantity, q.quoted_cost, q.estimated_lead_time, "
+        "vp.order_count, vp.on_time_rate, vp.average_delay "
+        "FROM alternative_quotes q JOIN vendors v ON v.vendor_id = q.alternative_vendor_id "
+        "LEFT JOIN vendor_performance vp ON vp.vendor_id = q.alternative_vendor_id AND vp.period = :p "
+        "WHERE q.order_id = :o ORDER BY q.estimated_lead_time", {"o": order_id, "p": PERIOD})
+
+    days_vs_promised = (eta - promised).days if eta else None
+    alerts = []
+    if promised < AS_OF:
+        alerts.append(f"Overdue by {(AS_OF - promised).days} days")
+    if eta and eta > promised:
+        alerts.append("Revised ETA is later than the original promised date")
+    if upd is None:
+        alerts.append("No production update recorded")
+    elif (AS_OF - upd["update_date"]).days > STALE_UPDATE_DAYS:
+        alerts.append(f"No production update for {(AS_OF - upd['update_date']).days} days "
+                      f"(limit {STALE_UPDATE_DAYS})")
+
+    alternatives = []
+    for q in quotes:
+        avail = q["available_quantity"]
+        alternatives.append({
+            "vendor_name": q["vendor_name"],
+            "available_quantity": avail,
+            "share_of_order_pct": round(100 * avail / qty) if avail else 0,
+            "quoted_cost": float(q["quoted_cost"]),
+            "quoted_unit_cost": round(float(q["quoted_cost"]) / avail, 2) if avail else None,
+            "estimated_lead_time_days": q["estimated_lead_time"],
+            "reliability": reliability_text(q["order_count"], q["on_time_rate"], q["average_delay"]),
+        })
+
+    if upd:
+        partial = {
+            "last_update_date": upd["update_date"], "source": upd["source"],
+            "quantity_completed": upd["quantity_completed"],
+            "remaining_quantity": qty - upd["quantity_completed"],
+            "reported_status": upd["reported_status"], "delay_reason": upd["delay_reason"],
+            "split_shipment_cost": "not recorded",
+        }
+    else:
+        partial = {"note": "No production update, available quantity unknown",
+                   "split_shipment_cost": "not recorded"}
+
+    return {
+        "order": {
+            "order_id": order_id, "vendor_name": o["vendor_name"], "quantity": qty,
+            "unit_cost": float(o["unit_cost"]), "original_promised_date": promised,
+            "latest_eta": eta, "days_vs_promised": days_vs_promised,
+            "actual_delivery_date": None, "shipment_status": o["current_status"],
+        },
+        "alerts": alerts,
+        "option_1_continue": {
+            "latest_eta": eta,
+            "expected_delay_days": max(days_vs_promised, 0) if days_vs_promised is not None else None,
+            "vendor_evidence": reliability_text(perf["order_count"], perf["on_time_rate"],
+                                                perf["average_delay"]) if perf else "no delivery history",
+            "extra_cost": "not recorded",
+        },
+        "option_2_revised_commitment": {"current_revised_eta": eta,
+                                        "supplier_confirmation_status": "not recorded"},
+        "option_3_partial_delivery": partial,
+        "option_4_alternatives": alternatives,
+        "note": "Advisory only. A human buyer records the final decision.",
+        "data": "synthetic demo data",
+    }
+
+
+class DecisionIn(BaseModel):
+    employee_decision: str = Field(..., min_length=3, max_length=200)
+
+
+@app.post("/orders/{order_id}/decisions", status_code=201)
+def record_decision(order_id: int, body: DecisionIn):
+    if not rows("SELECT p.order_id FROM purchase_orders p "
+                "LEFT JOIN delivery_records d ON d.order_id = p.order_id "
+                "WHERE p.order_id = :o AND d.delivery_id IS NULL", {"o": order_id}):
+        raise HTTPException(status_code=404, detail=f"Order {order_id} is not an open order")
+    n_quotes = rows("SELECT COUNT(*) AS n FROM alternative_quotes WHERE order_id = :o",
+                    {"o": order_id})[0]["n"]
+    with get_engine().begin() as conn:
+        result = conn.execute(
+            text("INSERT INTO decision_records (order_id, options_compared, recommendation, "
+                 "employee_decision, is_synthetic) VALUES (:o, :opts, NULL, :d, 1)"),
+            {"o": order_id,
+             "opts": f"Continue; revised commitment; partial delivery; {n_quotes} alternative quotes",
+             "d": body.employee_decision.strip()},
+        )
+    return {"saved": True, "decision_id": result.lastrowid}
