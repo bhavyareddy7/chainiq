@@ -93,4 +93,19 @@ def delivery_kpis():
         "SELECT COUNT(*) AS open_orders, COALESCE(SUM(p.original_promised_date < :d), 0) AS overdue_orders "
         "FROM purchase_orders p LEFT JOIN delivery_records d ON d.order_id = p.order_id "
         "WHERE d.delivery_id IS NULL", {"d": AS_OF})[0]
-    return {**k, **o, "as_of": str(AS_OF), "data": "synthetic demo data"}
+    return {**k, **o, "as_of": str(AS_OF), "data": "synthetic demo data"} 
+
+
+
+@app.get("/orders/{order_id}/production-updates")
+def production_updates(order_id: int):
+    order = rows("SELECT order_id, quantity, original_promised_date FROM purchase_orders WHERE order_id = :o",
+                 {"o": order_id})
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order {order_id} not found")
+    updates = rows(
+        "SELECT update_id, update_date, quantity_completed, reported_status, delay_reason, source "
+        "FROM production_updates WHERE order_id = :o ORDER BY update_date, update_id",
+        {"o": order_id},
+    )
+    return {"order": order[0], "updates": updates, "data": "synthetic demo data"}
