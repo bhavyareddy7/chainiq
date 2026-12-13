@@ -12,7 +12,7 @@ SEED = 43
 N_ORDERS = 300
 AS_OF = date(2026, 12, 13)
 START = date(2025, 1, 1)
-END = date(2026, 10, 31)
+END = date(2026, 12, 10)
 
 rng = random.Random(SEED)
 engine = get_engine()
