@@ -1,9 +1,10 @@
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 SRC = Path(__file__).resolve().parents[1]
@@ -93,8 +94,7 @@ def delivery_kpis():
         "SELECT COUNT(*) AS open_orders, COALESCE(SUM(p.original_promised_date < :d), 0) AS overdue_orders "
         "FROM purchase_orders p LEFT JOIN delivery_records d ON d.order_id = p.order_id "
         "WHERE d.delivery_id IS NULL", {"d": AS_OF})[0]
-    return {**k, **o, "as_of": str(AS_OF), "data": "synthetic demo data"} 
-
+    return {**k, **o, "as_of": str(AS_OF), "data": "synthetic demo data"}
 
 
 @app.get("/orders/{order_id}/production-updates")
@@ -108,8 +108,7 @@ def production_updates(order_id: int):
         "FROM production_updates WHERE order_id = :o ORDER BY update_date, update_id",
         {"o": order_id},
     )
-    return {"order": order[0], "updates": updates, "data": "synthetic demo data"}  
-
+    return {"order": order[0], "updates": updates, "data": "synthetic demo data"}
 
 
 @app.get("/orders/{order_id}/shipment")
@@ -127,14 +126,17 @@ def shipment_events(order_id: int):
     return {"shipment": shipment[0], "events": events, "data": "synthetic demo data"}
 
 
-
-    
-
-from datetime import datetime
-from pydantic import BaseModel, Field
-
 ALLOWED_EVENTS = ["Processing", "Ready for dispatch", "Dispatched", "In transit", "Delivered"]
 ALLOWED_SOURCES = ["supplier", "carrier", "manual entry"]
+
+STATUS_FOR_EVENT = {
+    "Processing": "Not dispatched",
+    "Ready for dispatch": "Ready for dispatch",
+    "Dispatched": "Dispatched",
+    "In transit": "In transit",
+    "Delivered": "Delivered",
+}
+STATUS_ORDER = ["Not dispatched", "Ready for dispatch", "Dispatched", "In transit", "Delivered"]
 
 
 class TrackingEventIn(BaseModel):
@@ -152,8 +154,19 @@ def add_tracking_event(shipment_id: int, body: TrackingEventIn):
         raise HTTPException(status_code=422, detail=f"event_source must be one of {ALLOWED_SOURCES}")
     if body.event_timestamp > datetime.now():
         raise HTTPException(status_code=422, detail="event_timestamp cannot be in the future")
-    if not rows("SELECT shipment_id FROM shipments WHERE shipment_id = :s", {"s": shipment_id}):
+    current = rows("SELECT current_status, dispatch_date FROM shipments WHERE shipment_id = :s",
+                   {"s": shipment_id})
+    if not current:
         raise HTTPException(status_code=404, detail=f"Shipment {shipment_id} not found")
+
+    old_status = current[0]["current_status"]
+    new_status = STATUS_FOR_EVENT[body.event_name]
+    if old_status in STATUS_ORDER and STATUS_ORDER.index(new_status) < STATUS_ORDER.index(old_status):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Shipment is already '{old_status}'. Cannot record '{body.event_name}' after it.",
+        )
+
     with get_engine().begin() as conn:
         result = conn.execute(
             text("INSERT INTO tracking_events (shipment_id, event_name, event_timestamp, event_source, notes) "
@@ -161,4 +174,13 @@ def add_tracking_event(shipment_id: int, body: TrackingEventIn):
             {"s": shipment_id, "n": body.event_name, "t": body.event_timestamp,
              "src": body.event_source, "notes": body.notes},
         )
-    return {"event_id": result.lastrowid, "saved": True}
+        conn.execute(
+            text("UPDATE shipments SET current_status = :st WHERE shipment_id = :s"),
+            {"st": new_status, "s": shipment_id},
+        )
+        if body.event_name == "Dispatched" and current[0]["dispatch_date"] is None:
+            conn.execute(
+                text("UPDATE shipments SET dispatch_date = :d WHERE shipment_id = :s"),
+                {"d": body.event_timestamp.date(), "s": shipment_id},
+            )
+    return {"event_id": result.lastrowid, "saved": True, "new_status": new_status}
