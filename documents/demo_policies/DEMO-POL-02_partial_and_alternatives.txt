@@ -1,0 +1,14 @@
+DEMO-POL-02: Partial Delivery and Alternative Sourcing
+DEMONSTRATION DOCUMENT. Sample text for a portfolio project. Not a real contract and not legal advice.
+
+Section 1. Partial delivery
+1.1 A buyer may request partial delivery when at least 50 percent of the ordered quantity is reported complete.
+1.2 Split-shipment costs must be confirmed with the supplier before the buyer approves a partial delivery.
+
+Section 2. Alternative suppliers
+2.1 When an order is more than 5 days overdue, the buyer requests quotes from at least two other approved suppliers.
+2.2 Quotes are compared on price per unit, available quantity, lead time and delivery history.
+2.3 A supplier with fewer than 10 completed orders is treated as low confidence and is not chosen on price alone.
+
+Section 3. Approval
+3.1 Switching suppliers requires approval from the procurement manager. The system never switches suppliers automatically.

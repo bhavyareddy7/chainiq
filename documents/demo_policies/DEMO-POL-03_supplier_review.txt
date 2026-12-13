@@ -1,0 +1,16 @@
+DEMO-POL-03: Supplier Performance Review
+DEMONSTRATION DOCUMENT. Sample text for a portfolio project. Not a real contract and not legal advice.
+
+Section 1. Metrics
+1.1 Supplier performance is measured by on-time delivery rate, average delay in days and number of completed orders.
+1.2 A quality or defect measure is used only when reliable data exists.
+
+Section 2. Risk bands
+2.1 A supplier is High risk when the on-time rate is below 60 percent or the average delay is above 4 days.
+2.2 A supplier is Medium risk when the on-time rate is below 75 percent or the average delay is above 2 days.
+2.3 Otherwise the supplier is Low risk.
+2.4 Limited history lowers confidence in the band. It does not make a supplier low risk.
+
+Section 3. Review
+3.1 High risk suppliers are reviewed every quarter and asked for an improvement plan.
+3.2 Delay reasons are supplier-reported and are not independently verified.

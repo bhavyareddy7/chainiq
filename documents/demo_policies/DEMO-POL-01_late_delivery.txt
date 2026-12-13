@@ -1,0 +1,15 @@
+DEMO-POL-01: Late Delivery Handling
+DEMONSTRATION DOCUMENT. Sample text for a portfolio project. Not a real contract and not legal advice.
+
+Section 1. Purpose
+This policy describes how buyers respond when a purchase order may not arrive by its promised date.
+
+Section 2. Delay triggers
+2.1 An order is overdue when the original promised date has passed and no delivery is recorded.
+2.2 A revised ETA later than the original promised date must be reviewed by the buyer within 2 working days.
+2.3 If no production update has been received for 7 days, the buyer contacts the supplier.
+
+Section 3. Required actions
+3.1 For an order more than 3 days overdue, the buyer requests a revised written commitment from the supplier.
+3.2 The original promised date, the revised ETA and the actual delivery date are always recorded separately.
+3.3 The buyer records the decision, the date and the reason in the system.
