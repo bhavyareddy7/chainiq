@@ -1,8 +1,14 @@
 import re
+import urllib.error
 
+from ollama_answer import REFUSAL, ask_ollama
 from rag_index import build_index, search
-from sql_tools import (latest_production_update, latest_shipment_event,
-                       overdue_orders, vendor_on_time_rate)
+from sql_tools import (
+    latest_production_update,
+    latest_shipment_event,
+    overdue_orders,
+    vendor_on_time_rate,
+)
 
 CUTOFF = 0.30  # from the retrieval test: filters clearly unrelated questions
 
@@ -37,6 +43,24 @@ def gather_evidence(question, model, index, chunks):
     return evidence
 
 
+def has_any_evidence(evidence) -> bool:
+    for _, result in evidence.get("sql", []):
+        if result:
+            return True
+    return bool(evidence.get("policy"))
+
+
+def answer_question(question, model, index, chunks):
+    evidence = gather_evidence(question, model, index, chunks)
+    if not has_any_evidence(evidence):
+        return REFUSAL, evidence
+    try:
+        reply = ask_ollama(question, evidence)
+        return reply or REFUSAL, evidence
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        return f"[Ollama unavailable: {exc}]", evidence
+
+
 def show(question, evidence):
     print("\n" + "=" * 70)
     print("Q:", question)
@@ -57,7 +81,7 @@ def show(question, evidence):
         print(f"\n[POLICY - DEMO DOCUMENT] {c['doc_id']} | {c['section']}  (similarity {score:.2f})")
         print("   " + c["text"].replace("\n", "\n   "))
     if not found:
-        print("\nI can't confirm this from the available records or policy documents.")
+        print(f"\n{REFUSAL}")
 
 
 QUESTIONS = [
@@ -75,4 +99,8 @@ QUESTIONS = [
 if __name__ == "__main__":
     model, index, chunks = build_index()
     for question in QUESTIONS:
-        show(question, gather_evidence(question, model, index, chunks))
+        ev = gather_evidence(question, model, index, chunks)
+        show(question, ev)
+        if has_any_evidence(ev):
+            print("\n[OLLAMA ANSWER]")
+            print("  ", ask_ollama(question, ev))

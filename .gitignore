@@ -6,3 +6,17 @@ data/raw/
 *.pyc
 data/processed/
 models/
+
+.env
+*.bak
+.venv/
+node_modules/
+dist/
+__pycache__/
+uploads/
+README.old.md
+
+6_Assistant_backup.py
+chainiq_test_report.txt
+*_before_*
+*_backup.py
