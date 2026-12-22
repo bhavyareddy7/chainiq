@@ -78,6 +78,20 @@ const navigation = [
 
 function App() {
   const [activePage, setActivePage] = useState('Overview')
+  const [workspaceOpen, setWorkspaceOpen] = useState(false)
+  const [sideMenuOpen, setSideMenuOpen] = useState(false)
+  const [sideNote, setSideNote] = useState('')
+  const sendAlertsNow = async () => {
+    setSideNote('Working...')
+    try {
+      await fetch('/api/assistant/alerts/scan', { method: 'POST' })
+      const res = await fetch('/api/assistant/alerts/send-pending', { method: 'POST' })
+      const r = await res.json()
+      setSideNote(r.sent ? 'Emailed ' + r.alert_count + ' alert(s).' : (r.reason || 'Nothing to send.'))
+    } catch {
+      setSideNote('Could not reach the backend.')
+    }
+  }
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const [search, setSearch] = useState('')
@@ -368,7 +382,7 @@ function App() {
 
         </div>
 
-        <div className="workspace">
+        <div className="workspace" role="button" tabIndex={0} style={{ cursor: 'pointer', position: 'relative' }} onClick={() => setWorkspaceOpen((o) => !o)} onKeyDown={(e) => e.key === 'Enter' && setWorkspaceOpen((o) => !o)}>
 
           <div className="workspace-icon">
             <Package size={19} />
@@ -380,7 +394,21 @@ function App() {
           </div>
 
           <ChevronDown size={16} />
-
+          {workspaceOpen && (
+            <div
+              style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#fff', color: '#1c2740', border: '1px solid #e6eaf2', borderRadius: 10, padding: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Overview'); setWorkspaceOpen(false) }}>Overview</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Purchase Orders'); setWorkspaceOpen(false) }}>Purchase Orders</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Vendor Intelligence'); setWorkspaceOpen(false) }}>Vendor Intelligence</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Production'); setWorkspaceOpen(false) }}>Production</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Shipment Tracking'); setWorkspaceOpen(false) }}>Shipment Tracking</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('AI Assistant'); setWorkspaceOpen(false) }}>AI Assistant</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Policy Library'); setWorkspaceOpen(false) }}>Policy Library</button>
+              <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Settings'); setWorkspaceOpen(false) }}>Settings</button>
+            </div>
+          )}
         </div>
 
         <nav className="sidebar-nav">
@@ -427,7 +455,7 @@ function App() {
 
         <div className="sidebar-bottom">
 
-          <div className="profile-card">
+          <div className="profile-card" role="button" tabIndex={0} style={{ cursor: 'pointer', position: 'relative' }} onClick={() => setSideMenuOpen((o) => !o)} onKeyDown={(e) => e.key === 'Enter' && setSideMenuOpen((o) => !o)}>
             <div className="avatar">A</div>
 
             <div>
@@ -436,6 +464,19 @@ function App() {
             </div>
 
             <ChevronDown size={16} />
+            {sideMenuOpen && (
+              <div
+                style={{ position: 'absolute', bottom: '100%', left: 0, right: 0, marginBottom: 6, zIndex: 50, background: '#fff', color: '#1c2740', border: '1px solid #e6eaf2', borderRadius: 10, padding: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.18)' }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Overview'); setSideMenuOpen(false) }}>Back to Overview</button>
+                <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('AI Assistant'); setSideMenuOpen(false) }}>Open AI Assistant</button>
+                <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={() => { setActivePage('Settings'); setSideMenuOpen(false) }}>Settings</button>
+                <div style={{ height: 1, background: '#e6eaf2', margin: '4px 0' }} />
+                <button style={{ display:'block',width:'100%',textAlign:'left',padding:'8px 10px',border:0,background:'transparent',cursor:'pointer',borderRadius:6 }} onClick={sendAlertsNow}>Scan and send alerts now</button>
+                {sideNote && <div style={{ padding: '6px 10px', fontSize: 12, color: '#6b7a90' }}>{sideNote}</div>}
+              </div>
+            )}
           </div>
 
         </div>
