@@ -1,0 +1,1 @@
+{"vendor_id": 2, "vendor_name": "Demo Vendor 02", "location": "Mumbai", "category": "Electrical", "active_status": 1, "is_synthetic": 1, "order_count": 10, "on_time_rate": 60.0, "average_delay": 3.2, "risk_band": "Medium", "history_confidence": "medium"}

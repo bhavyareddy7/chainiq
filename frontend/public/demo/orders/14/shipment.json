@@ -1,0 +1,1 @@
+{"shipment": {"shipment_id": 14, "order_id": 14, "dispatch_date": null, "current_status": "Not dispatched", "latest_eta": "2026-12-11", "is_synthetic": 1}, "events": [{"event_name": "Processing", "event_timestamp": "2026-11-18T09:00:00", "event_source": "supplier"}], "data": "synthetic demo data"}
