@@ -20,8 +20,14 @@ def get_engine():
         database=os.getenv("DB_NAME"),
     )
 
+    ssl_args = {}
+    if os.getenv("DB_SSL", "").lower() == "true":
+        import certifi
+        ssl_args = {"ssl": {"ca": certifi.where()}}
+
     return create_engine(
         url,
+        connect_args=ssl_args,
         pool_pre_ping=True,
         pool_recycle=1800,
         pool_size=5,
