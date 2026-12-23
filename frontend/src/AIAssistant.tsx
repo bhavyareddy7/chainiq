@@ -67,6 +67,9 @@ async function request(url: string, init?: RequestInit, retry504 = false): Promi
     setState({ label: 'Model was still loading, trying again...' });
     return request(url, init, false);
   }
+  if (res.status === 404 && /openapi\.json|\/assistant\//.test(url)) {
+    throw new Error('This feature needs the live backend, which runs only on my laptop. Dashboards work in this demo.');
+  }
   if (!res.ok) {
     const d = data?.detail;
     let msg: string;
