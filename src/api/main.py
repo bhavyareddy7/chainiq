@@ -1,3 +1,4 @@
+
 import sys
 import json
 import asyncio
@@ -22,7 +23,6 @@ for sub in ["database", "analytics"]:
 from db import get_engine
 from vendor_risk import confidence, risk_band
 
-
 AS_OF = date(2026, 12, 13)
 PERIOD = "2025-2026"
 
@@ -30,7 +30,6 @@ app = FastAPI(
     title="Supply Chain and Vendor Risk API (portfolio prototype, SYNTHETIC data)"
 )
 
-# Allow Vercel frontend and local development frontend.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -43,5 +42,4 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register AI Assistant router.
 app.include_router(assistant_router)
