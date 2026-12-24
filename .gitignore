@@ -22,3 +22,5 @@ chainiq_test_report.txt
 *_backup.py
 
 src/assistant.zip
+
+*_backup.sql
