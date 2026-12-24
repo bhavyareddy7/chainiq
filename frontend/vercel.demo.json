@@ -1,0 +1,40 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/demo/health.json"
+    },
+    {
+      "source": "/api/vendors",
+      "destination": "/demo/vendors.json"
+    },
+    {
+      "source": "/api/orders",
+      "destination": "/demo/orders.json"
+    },
+    {
+      "source": "/api/analytics/delivery",
+      "destination": "/demo/analytics/delivery.json"
+    },
+    {
+      "source": "/api/vendors/:vendor_id",
+      "destination": "/demo/vendors/:vendor_id.json"
+    },
+    {
+      "source": "/api/orders/:order_id/production-updates",
+      "destination": "/demo/orders/:order_id/production-updates.json"
+    },
+    {
+      "source": "/api/orders/:order_id/shipment",
+      "destination": "/demo/orders/:order_id/shipment.json"
+    },
+    {
+      "source": "/api/orders/:order_id/decision-support",
+      "destination": "/demo/orders/:order_id/decision-support.json"
+    },
+    {
+      "source": "/api/orders/:order_id/decisions",
+      "destination": "/demo/orders/:order_id/decisions.json"
+    }
+  ]
+}
