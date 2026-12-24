@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './AIAssistantPanel.css';
 
-const BASE = '/api';
+const BASE = 'https://chainiq-r7j9.onrender.com';
 const MAX_MB = 15;
 const ACCEPT = '.pdf,.docx,.txt,.csv,.xlsx,.xls,.css,.png,.jpg,.jpeg,.webp';
 const ANSWER_KEYS = ['reply', 'response', 'answer', 'message', 'content', 'text', 'result'];
