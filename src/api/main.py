@@ -7,6 +7,8 @@ import requests
 from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException, Query
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,7 +29,19 @@ AS_OF = date(2026, 12, 13)
 PERIOD = "2025-2026"
 
 app = FastAPI(
+
     title="Supply Chain and Vendor Risk API (portfolio prototype, SYNTHETIC data)"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://chainiq-phi.vercel.app",
+        "http://localhost:5173",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.add_middleware(
