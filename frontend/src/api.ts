@@ -1,4 +1,4 @@
-const API_BASE = 'https://chainiq-r7j9.onrender.com'
+﻿const API_BASE = '/api'
 
 // --------------------------------------------------
 // VENDOR TYPES
